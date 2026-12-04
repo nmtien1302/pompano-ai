@@ -18,13 +18,14 @@ export function sortIssues(issues: Issue[]) {
 
 // Issues for the ponds of the selected farm, split by whether an operator acknowledged them.
 export function useFarmIssues() {
-  const { issues } = useTelemetry()
+  const { issues, demo, demoAcks } = useTelemetry()
   const { farmPonds, acks } = useFarm()
   return useMemo(() => {
     const ids = new Set(farmPonds.map((pond) => pond.id))
     const all = sortIssues(issues.filter((issue) => ids.has(issue.pondId)))
-    return { all, open: all.filter((issue) => !acks[issueKey(issue)]), acknowledged: all.filter((issue) => acks[issueKey(issue)]) }
-  }, [issues, farmPonds, acks])
+    const acknowledgedKeys = demo ? new Set(demoAcks) : new Set(Object.keys(acks).filter((key) => acks[key]))
+    return { all, open: all.filter((issue) => !acknowledgedKeys.has(issueKey(issue))), acknowledged: all.filter((issue) => acknowledgedKeys.has(issueKey(issue))) }
+  }, [issues, farmPonds, acks, demo, demoAcks])
 }
 
 export function usePondState(pondId: string) {
@@ -54,13 +55,14 @@ export function usePondActions() {
 }
 
 export function PondCard({ pond }: { pond: Pond }) {
-  const { reading, status } = usePondState(pond.id)
+  const { reading, status, online } = usePondState(pond.id)
   const { feedLogs } = useFarm()
   const { navigate } = useAppUI()
   const actions = usePondActions()
   return <article className="pond-card">
     <div className="pond-card-head"><div><div className="pond-title"><span className="pond-code">{pond.id}</span><h3>{pond.name}</h3></div><StatusBadge tone={status.tone}>{status.label}</StatusBadge></div><Menu label={`Tùy chọn ${pond.name}`} trigger={<MoreHorizontal />} items={actions(pond)} /></div>
-    <div className="pond-water"><div><span>pH</span><strong>{reading ? reading.ph.toFixed(2) : '—'}</strong></div><div><span>Nhiệt độ</span><strong>{reading ? `${reading.temp.toFixed(1)}°C` : '—'}</strong></div><div><span>Oxy hòa tan</span><strong>{reading ? `${reading.oxygen.toFixed(2)} mg/L` : '—'}</strong></div></div>
+    <div className="pond-water"><div><span>pH</span><strong>{online && reading ? reading.ph.toFixed(2) : '—'}</strong></div><div><span>Nhiệt độ</span><strong>{online && reading ? `${reading.temp.toFixed(1)}°C` : '—'}</strong></div><div><span>Oxy hòa tan</span><strong>{online && reading ? `${reading.oxygen.toFixed(2)} mg/L` : '—'}</strong></div></div>
+    {!online && <p className="stale-pond-note">{reading ? `Dữ liệu cuối: ${new Date(reading.ts).toLocaleTimeString('vi-VN')}. Chưa có chỉ số trực tiếp.` : "Chưa nhận dữ liệu cảm biến."}</p>}
     <div className="pond-footer"><span title="Số cá hiện có"><Fish /> {formatNumber(pond.fish)} con</span><span title="Thức ăn hôm nay"><Utensils /> {formatNumber(todayFeedKg(pond.id, feedLogs), 1)} kg</span><button type="button" onClick={() => navigate(`pond:${pond.id}`)}>Chi tiết <ChevronRight /></button></div>
   </article>
 }

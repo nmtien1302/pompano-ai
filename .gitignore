@@ -13,3 +13,14 @@ __v0_jsx-dev-runtime.ts
 node_modules
 .next/
 .DS_Store
+# Local device telemetry snapshots
+.pompano-runtime/
+
+# TypeScript incremental compile artifact
+tsconfig.tsbuildinfo
+
+# Local secrets / Claude local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json

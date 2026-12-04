@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, ArrowUpRight, Check, RotateCcw, Sparkles, TrendingDown, TrendingUp, Utensils } from 'lucide-react'
 import { CONDITION_LABEL, initials, startOfDay, useFarm } from '@/lib/farm-store'
-import { pondIssues, pondStatus, type Reading } from '@/lib/telemetry'
+import { OFFLINE_AFTER_MS, pondIssues, pondStatus, type Reading } from '@/lib/telemetry'
 import { useTelemetry } from '@/lib/use-telemetry'
 import { adviceFor, useSurvivalRate } from './dashboard'
 import { useFarmIssues } from './shared'
@@ -44,23 +44,23 @@ function useAnalyst() {
     const issues = pondIssues(pondId, reading, now, farm.settings.limits)
     const status = pondStatus(reading, issues)
     const lines = [`${pond.name} — trạng thái: ${status.label}.`]
-    if (reading) {
+    if (reading && now - reading.ts <= OFFLINE_AFTER_MS) {
       lines.push(`Chỉ số hiện tại: pH ${reading.ph.toFixed(2)}, nhiệt độ ${reading.temp.toFixed(1)}°C, oxy hòa tan ${reading.oxygen.toFixed(2)} mg/L.`)
       const readings = history[pondId] ?? []
       const delta = windowAvg(readings, 'temp', now - 5 * 60_000, now) - windowAvg(readings, 'temp', now - 15 * 60_000, now - 5 * 60_000)
       if (Number.isFinite(delta) && Math.abs(delta) >= 0.2) lines.push(`Nhiệt độ ${delta > 0 ? 'tăng' : 'giảm'} ${Math.abs(delta).toFixed(1)}°C so với 10 phút trước.`)
-    } else lines.push(`Chưa nhận dữ liệu từ ESP32-${pondId}.`)
+    } else lines.push(reading ? `Đã mất kết nối ESP32-${pondId}. Mẫu cuối: ${new Date(reading.ts).toLocaleTimeString('vi-VN')}; không kết luận môi trường an toàn.` : `Chưa nhận dữ liệu từ ESP32-${pondId}.`)
     for (const issue of issues) lines.push(`⚠ ${issue.title}: ${issue.detail}. Gợi ý: ${adviceFor[issue.metric]}`)
-    if (reading && !issues.length) lines.push('Các chỉ số đều trong ngưỡng an toàn, tiếp tục theo dõi bình thường.')
+    if (reading && now - reading.ts <= OFFLINE_AFTER_MS && !issues.length) lines.push('Các chỉ số đều trong ngưỡng an toàn, tiếp tục theo dõi bình thường.')
     const health = farm.healthLogs.filter((log) => log.pondId === pondId).sort((a, b) => b.ts - a.ts)[0]
     lines.push(`Số cá: ${formatNumber(pond.fish)} con. Thức ăn hôm nay: ${formatNumber(feedBetween(today, today + DAY, pondId), 1)} kg.${health ? ` Lần kiểm tra gần nhất: ${CONDITION_LABEL[health.condition].toLowerCase()}, TB ${health.weight} g/con.` : ''}`)
     return lines.join('\n')
   }
 
   const summary = () => {
-    const online = farm.farmPonds.filter((pond) => latest[pond.id]).length
+    const online = farm.farmPonds.filter((pond) => latest[pond.id] && now - latest[pond.id].ts <= OFFLINE_AFTER_MS).length
     const lines = [`Tóm tắt ${farm.farm.name}: ${farm.farmPonds.length} ao, ${online} ao có dữ liệu cảm biến, ~${formatNumber(farm.farmPonds.reduce((s, p) => s + p.fish, 0))} con cá, tỷ lệ sống ${survival.toFixed(1)}%.`]
-    lines.push(open.length ? `Có ${open.length} cảnh báo chưa xử lý: ${open.map((issue) => `${issue.title} tại Ao ${issue.pondId}`).join('; ')}.` : 'Không có cảnh báo chưa xử lý.')
+    lines.push(open.length ? `Có ${open.length} cảnh báo chưa xác nhận: ${open.map((issue) => `${issue.title} tại Ao ${issue.pondId}`).join('; ')}.` : all.length ? `Có ${all.length} sự cố vẫn đang tồn tại nhưng đã được xác nhận xem; chưa chắc đã được xử lý.` : 'Không có cảnh báo cảm biến đang hoạt động; kiểm tra dữ liệu và xu hướng dự báo riêng.')
     if (Number.isFinite(tempTrend)) lines.push(`Nhiệt độ trung bình ${tempTrend >= 0 ? 'tăng' : 'giảm'} ${Math.abs(tempTrend).toFixed(2)}°C trong 5 phút gần nhất.`)
     lines.push(`Thức ăn hôm nay: ${formatNumber(feedToday, 1)} kg (trung bình 6 ngày trước: ${formatNumber(feedAvg, 1)} kg/ngày).`)
     return lines.join('\n')
@@ -70,23 +70,25 @@ function useAnalyst() {
     const q = question.toLowerCase()
     const pondId = question.toUpperCase().match(/\b([A-Z]\d{2})\b/)?.[1]
     if (pondId) return describePond(pondId)
-    if (/(vấn đề|cảnh báo|bất thường|nguy hiểm|sự cố)/.test(q)) return all.length ? all.map((issue) => `• Ao ${issue.pondId} — ${issue.title}: ${issue.detail}. ${adviceFor[issue.metric]}`).join('\n') : 'Hiện không có ao nào gặp vấn đề. Tất cả chỉ số đang trong ngưỡng an toàn.'
+    if (/(vấn đề|cảnh báo|bất thường|nguy hiểm|sự cố)/.test(q)) return all.length ? all.map((issue) => `• Ao ${issue.pondId} — ${issue.title}: ${issue.detail}. ${adviceFor[issue.metric]}`).join('\n') : 'Không có sự cố cảm biến đang hoạt động; cần kiểm tra các ao chưa kết nối và xu hướng dự báo riêng.'
     if (/(thức ăn|cho ăn|fcr|chi phí)/.test(q)) {
       const top = farm.farmPonds.map((pond) => ({ pond, kg: feedBetween(today, today + DAY, pond.id) })).sort((a, b) => b.kg - a.kg)[0]
       return `Hôm nay đã cho ăn ${formatNumber(feedToday, 1)} kg, chi phí khoảng ${formatNumber(feedToday * farm.settings.feedPrice)} đ.\nTrung bình 6 ngày trước: ${formatNumber(feedAvg, 1)} kg/ngày.${top ? `\nAo dùng nhiều nhất: ${top.pond.name} (${formatNumber(top.kg, 1)} kg).` : ''}${open.some((issue) => issue.metric === 'oxygen') ? '\nLưu ý: có ao đang thiếu oxy, nên giảm lượng thức ăn ở ao đó.' : ''}`
     }
     if (/(sức khỏe|chết|tỷ lệ sống|bệnh)/.test(q)) {
       const watch = farm.farmPonds.map((pond) => farm.healthLogs.filter((log) => log.pondId === pond.id).sort((a, b) => b.ts - a.ts)[0]).filter((log) => log && log.condition !== 'good')
-      return `Tỷ lệ sống ước tính: ${survival.toFixed(1)}%.\n${watch.length ? `Ao cần theo dõi: ${watch.map((log) => `Ao ${log!.pondId} (${CONDITION_LABEL[log!.condition].toLowerCase()}${log!.note ? `: ${log!.note}` : ''})`).join('; ')}.` : 'Lần kiểm tra gần nhất của tất cả các ao đều khỏe mạnh.'}`
+      return `Tỷ lệ sống thực tế theo nhật ký sức khỏe: ${survival.toFixed(1)}%. Chỉ số này không tự thay đổi theo nhiệt độ, pH hay oxy.\n\n${watch.length ? `Ao cần theo dõi: ${watch.map((log) => `Ao ${log!.pondId} (${CONDITION_LABEL[log!.condition].toLowerCase()}${log!.note ? `: ${log!.note}` : ''})`).join('; ')}.` : 'Lần kiểm tra gần nhất của tất cả các ao đều khỏe mạnh.'}`
     }
     return summary()
   }
 
-  return { answer, summary, open, all, tempTrend, feedToday, feedAvg, survival, online: farm.farmPonds.filter((pond) => latest[pond.id]).length }
+  return { answer, summary, open, all, tempTrend, feedToday, feedAvg, survival, online: farm.farmPonds.filter((pond) => latest[pond.id] && now - latest[pond.id].ts <= OFFLINE_AFTER_MS).length }
 }
 
 export function AIPage() {
   const { farmPonds, profile } = useFarm()
+  const { demo, latest } = useTelemetry()
+  const simulatedIds = farmPonds.filter(pond => latest[pond.id]?.simulated || latest[pond.id]?.deviceId.startsWith('SIM-')).map(pond => pond.id)
   const analyst = useAnalyst()
   const [messages, setMessages] = useState<Message[]>([])
   const [question, setQuestion] = useState('')
@@ -110,7 +112,7 @@ export function AIPage() {
   }
 
   const danger = analyst.open.some((issue) => issue.level === 'danger')
-  const risk = danger ? { label: 'CAO', color: '#c45b4c', note: 'Có chỉ số ở mức nguy hiểm' } : analyst.open.length ? { label: 'TRUNG BÌNH', color: '#b97919', note: `${analyst.open.length} cảnh báo chưa xử lý` } : { label: 'THẤP', color: '#168e78', note: 'Không có cảnh báo mở' }
+  const risk = danger ? { label: 'CAO', color: '#c45b4c', note: 'Có chỉ số ở mức nguy hiểm' } : analyst.all.length ? { label: 'TRUNG BÌNH', color: '#b97919', note: `${analyst.all.length} sự cố còn tồn tại dù đã xác nhận` } : !analyst.online ? { label: 'CHƯA RÕ', color: '#63798a', note: 'Chưa có dữ liệu cảm biến trực tiếp' } : { label: 'THẤP', color: '#168e78', note: 'Không có sự cố môi trường tại thiết bị đang kết nối' }
   const totalMetrics = analyst.online * 3
   const badMetrics = new Set(analyst.all.filter((issue) => issue.metric !== 'offline').map((issue) => `${issue.pondId}-${issue.metric}`)).size
   const insights = [
@@ -121,6 +123,8 @@ export function AIPage() {
   const prompts = [`Phân tích Ao ${farmPonds[0]?.id ?? 'A01'}`, 'Có ao nào đang gặp vấn đề?', 'Tóm tắt tình hình hôm nay', 'Tình hình thức ăn thế nào?']
 
   return <section className="ai-page">
+    {!!simulatedIds.length && <p className="scenario-mode-note">ĐANG KIỂM THỬ · Phân tích từ dữ liệu thiết bị mô phỏng cho ao {simulatedIds.join(', ')}. Không sử dụng làm khuyến nghị vận hành ao thật.</p>}
+    {demo && <p className="scenario-mode-note">CHẾ ĐỘ KIỂM THỬ · Trợ lý đang phân tích các chỉ số mô phỏng của Ao {demo.pondId}. Không dùng nội dung này làm khuyến nghị vận hành thật.</p>}
     <div className="ai-overview">
       <div className="card overview-main"><div className="overview-title"><div className="ai-icon large"><Sparkles /></div><div><span className="eyebrow">POMPANO AI · PHÂN TÍCH TỰ ĐỘNG</span><h2>Trợ lý vận hành trang trại</h2><p>Phân tích dữ liệu môi trường, sức khỏe và quá trình nuôi để hỗ trợ bạn đưa ra quyết định.</p></div></div>
         <div className="risk-grid"><div><span>MỨC RỦI RO</span><strong style={{ color: risk.color }}>{risk.label}</strong><small>{risk.note}</small></div><div><span>MÔI TRƯỜNG</span><strong>{totalMetrics ? (badMetrics ? 'Có bất thường' : 'Bình thường') : 'Chờ dữ liệu'}</strong><small>{totalMetrics - badMetrics}/{totalMetrics} chỉ số an toàn</small></div><div><span>TỶ LỆ SỐNG</span><strong>{analyst.survival.toFixed(1)}%</strong><small>Theo nhật ký sức khỏe</small></div></div>

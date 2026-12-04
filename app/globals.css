@@ -321,3 +321,191 @@ button.alert-item > div:nth-child(2) { min-width:0; flex:1; }
 .aeration-box { font-size:10px; line-height:1.5; border-top:1px solid var(--border); padding-top:9px; margin-bottom:8px; }
 .aeration-box ul { margin:4px 0 0; padding-left:16px; color:var(--muted-foreground); }
 .ai-card .ai-alert { margin-top:16px; }
+
+/* ============================================================
+   POMPANO AIoT / UI-UX cải tiến cho chủ hộ và người ít dùng máy tính
+   Giữ toàn bộ luồng hiện tại, bổ sung lớp giải thích rủi ro rõ ràng.
+   ============================================================ */
+.app-shell { font-family: 'Segoe UI', Arial, sans-serif; line-height:1.5; }
+.main-content { max-width:1680px; padding:28px 28px 80px; }
+.page-heading { margin-bottom:24px; align-items:center; }
+.page-heading h1 { font-size:clamp(25px,2vw,32px); font-weight:750; }
+.page-heading p,.section-header p { font-size:14px; line-height:1.5; }
+.section-header h2 { font-size:18px; font-weight:750; }
+.eyebrow,.nav-label { font-size:11px; }
+.live { font-size:12px; }
+.sidebar { width:262px; flex-basis:262px; padding:21px 13px 14px; }
+.nav-item { min-height:46px; height:auto; font-size:14px; padding:10px 12px; line-height:1.3; }
+.nav-item svg { width:19px; height:19px; }
+.farm-copy strong,.profile-copy strong { font-size:13px; }
+.farm-copy span,.profile-copy span { font-size:11px; }
+.topbar { height:74px; padding:0 28px; }
+.breadcrumb { font-size:14px; }
+.card,.stat-card { border-radius:14px; box-shadow:0 5px 24px rgba(27,55,64,.035); }
+.card { padding:22px; }
+.stats-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; }
+.stat-card { min-height:112px; padding:18px 20px; }
+.stat-meta > span { font-size:14px; font-weight:550; white-space:normal; }
+.stat-meta strong { font-size:27px; margin-top:5px; }
+.stat-meta small { font-size:12px; line-height:1.4; white-space:normal; }
+.primary-button,.outline-button,.farm-header-select { min-height:44px; height:auto; padding:10px 14px; border-radius:10px; font-size:14px; font-weight:600; }
+.icon-button { min-width:44px; min-height:44px; }
+.segmented button { min-height:38px; padding:9px 13px; font-size:13px; }
+.chart-controls { flex-wrap:wrap; justify-content:flex-end; }
+.legend-row,.quality-summary span { font-size:13px; }
+.quality-summary strong { font-size:16px; }
+.demo-badge { white-space:normal; font-size:12px; line-height:1.35; max-width:200px; }
+.forecast-box h3,.ai-alert h3 { font-size:16px; }
+.forecast-detail,.aeration-box,.forecast-meta { font-size:13px; line-height:1.55; }
+.forecast-grid span,.ai-time,.risk-label { font-size:12px; }
+.forecast-grid strong { font-size:17px; }
+.alert-item strong { font-size:14px; }
+.alert-item p,.alert-item small { font-size:13px; }
+.ack-tag { font-size:11px; }
+.pond-card h3 { font-size:15px; }
+.pond-water span,.pond-footer,.pond-water strong { font-size:13px; }
+.report-button { font-size:13px; height:auto; min-height:42px; }
+.menu-item { min-height:44px; font-size:14px; }
+.modal { border-radius:16px; }
+.field > span { font-size:14px; }
+.field input,.field select,.field textarea { min-height:44px; font-size:15px; }
+.table-wrap td,.table-wrap th { font-size:13px; }
+.stale-pond-note { font-size:12px; font-weight:600; padding:7px 9px; color:#865a20; background:#fff4dc; border-radius:8px; }
+
+/* Priority banner: state means current ENVIRONMENT, not observed fish mortality */
+.risk-banner { display:flex; align-items:center; gap:18px; padding:22px 24px; border-radius:16px; margin-bottom:16px; border:1px solid var(--border); background:var(--card); }
+.risk-banner.danger { border-color:#f1c4c0; background:#fff7f6; }
+.risk-banner.warning { border-color:#efcf93; background:#fffaf0; }
+.risk-banner.unknown { border-color:#b7c8d1; background:#f5f8fa; }
+.risk-banner.safe { border-color:#b0d8cf; background:#f5fcf9; }
+.risk-banner-icon { height:52px; width:52px; display:grid; place-items:center; border-radius:14px; flex:none; color:#126f69; background:#e0f4ed; }
+.risk-banner.danger .risk-banner-icon { color:#ba332b; background:#ffe6e3; }
+.risk-banner.warning .risk-banner-icon { color:#9f660b; background:#fff0cb; }
+.risk-banner.unknown .risk-banner-icon { color:#566e7a; background:#e5edf2; }
+.risk-banner-icon svg { width:26px; height:26px; }
+.risk-banner-content { flex:1; min-width:0; }
+.risk-banner-kicker { font-size:12px; font-weight:850; letter-spacing:.09em; color:#176d68; }
+.danger .risk-banner-kicker { color:#af352d; }
+.warning .risk-banner-kicker { color:#a4670f; }
+.unknown .risk-banner-kicker { color:#536777; }
+.risk-banner h2 { font-size:22px; line-height:1.32; margin:5px 0 5px; }
+.risk-banner p { font-size:15px; line-height:1.6; margin:0; }
+.risk-banner-meta { display:block; margin-top:8px; font-size:12px; color:#526772; }
+.risk-banner-action { align-self:center; border:0; border-radius:10px; background:#173c45; color:#fff; display:flex; gap:8px; align-items:center; padding:13px 15px; font-size:14px; font-weight:700; flex:none; }
+.risk-banner-action:hover { filter:brightness(1.12); }
+.risk-banner-action svg { width:18px; height:18px; }
+
+/* All ponds up front; danger cards rise above the chart */
+.risk-pond-overview { margin-bottom:22px; }
+.risk-overview-head { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:16px 0 12px; }
+.risk-overview-head h2 { margin:0 0 2px; font-size:19px; }
+.risk-overview-head p { color:var(--muted-foreground); font-size:14px; margin:0; }
+.risk-mini-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.risk-mini-card { background:var(--card); color:var(--foreground); border:1px solid var(--border); border-top:4px solid #74b8ad; border-radius:13px; text-align:left; padding:16px; display:flex; flex-direction:column; gap:9px; min-width:0; transition:box-shadow .15s,transform .15s; }
+.risk-mini-card:hover { box-shadow:0 7px 20px rgba(23,64,70,.12); transform:translateY(-1px); }
+.risk-mini-card.high { border-top-color:#bf4842; }
+.risk-mini-card.watch { border-top-color:#dd9b2e; }
+.risk-mini-card.unknown { border-top-color:#7c91a2; }
+.risk-mini-title { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
+.risk-mini-title strong { font-size:16px; }
+.risk-pill { display:inline-flex; align-items:center; gap:6px; border-radius:20px; padding:5px 9px; background:#e2f5ed; color:#176b53; font-weight:800; font-size:12px; white-space:nowrap; }
+.risk-pill.high { background:#ffe6e4; color:#ad342c; }
+.risk-pill.watch { background:#fff0d2; color:#8c5a0b; }
+.risk-pill.unknown { background:#eaf0f3; color:#536777; }
+.risk-pill svg { width:16px; height:16px; }
+.risk-mini-values { display:flex; flex-wrap:wrap; gap:9px; }
+.risk-mini-values span { display:flex; flex-direction:column; color:var(--muted-foreground); font-size:12px; gap:2px; min-width:50px; }
+.risk-mini-values b { color:var(--foreground); font-size:17px; font-weight:750; }
+.risk-mini-card p { color:var(--foreground); font-size:13px; line-height:1.45; margin:0; flex:1; }
+.risk-mini-footer { margin-top:auto; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:6px; padding-top:10px; font-size:12px; }
+.risk-mini-footer span { display:flex; align-items:center; gap:3px; }
+.risk-mini-footer svg { width:14px; height:14px; }
+.risk-mini-footer span:last-child { color:var(--primary); font-weight:750; }
+.scenario-launch { flex:none; }
+
+/* Isolated UI test mode. No server writes or fake real-time telemetry. */
+.scenario-layout { display:grid; grid-template-columns:240px minmax(0,1fr); gap:16px; }
+.scenario-list { display:flex; flex-direction:column; gap:5px; max-height:440px; overflow-y:auto; }
+.scenario-list button { min-height:43px; background:var(--card); border:1px solid var(--border); border-radius:9px; padding:9px 10px; display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--foreground); text-align:left; font-size:13px; }
+.scenario-list button svg { width:15px; height:15px; flex:none; }
+.scenario-list button.selected { background:var(--teal-soft); border-color:var(--primary); font-weight:750; }
+.scenario-preview { border-radius:12px; background:var(--muted); padding:20px; }
+.scenario-watermark { display:block; font-size:12px; color:#7f571b; font-weight:850; margin-bottom:16px; letter-spacing:.035em; }
+.scenario-preview h3 { font-size:23px; margin:10px 0; line-height:1.25; }
+.scenario-metrics { display:block; font-size:19px; margin:8px 0; }
+.scenario-preview p { font-size:14px; line-height:1.55; }
+.scenario-advice { background:var(--card); border-left:4px solid var(--primary); padding:12px; border-radius:6px; font-size:14px; }
+.scenario-survival { display:flex; flex-direction:column; gap:5px; margin-top:16px; padding:12px; border:1px solid var(--border); background:var(--card); border-radius:9px; }
+.scenario-survival span { font-size:13px; font-weight:700; }
+.scenario-survival strong { font-size:28px; }
+.scenario-survival small { font-size:12px; color:var(--muted-foreground); }
+.dark .risk-banner { background:var(--card); border-color:var(--border); }
+.dark .risk-banner-meta { color:var(--muted-foreground); }
+.dark .risk-banner-action { background:#247f7f; }
+.dark .scenario-preview { background:#1c353b; }
+.dark .stale-pond-note { background:#392e1a; color:#efbf66; }
+
+@media (max-width:1400px) { .risk-mini-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:1000px) { .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .risk-banner { align-items:flex-start; flex-wrap:wrap; } .risk-banner-action { margin-left:70px; } }
+@media (max-width:720px) {
+  .main-content { padding:18px 14px 110px; }
+  .topbar { padding:0 12px; }
+  .page-heading { flex-wrap:wrap; align-items:flex-start; }
+  .heading-actions { width:100%; flex-wrap:wrap; }
+  .heading-actions > button,.heading-actions .outline-button,.heading-actions .primary-button { flex:1; justify-content:center; }
+  .stats-grid,.risk-mini-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .stat-card { padding:13px; min-height:110px; }
+  .stat-meta > span { font-size:13px; }
+  .stat-meta strong { font-size:23px; }
+  .card { padding:16px; }
+  .risk-banner { padding:16px; gap:12px; }
+  .risk-banner-icon { height:42px; width:42px; }
+  .risk-banner-content { min-width:calc(100% - 60px); }
+  .risk-banner h2 { font-size:19px; }
+  .risk-banner p { font-size:14px; }
+  .risk-banner-action { margin-left:0; width:100%; justify-content:center; }
+  .risk-overview-head { align-items:flex-start; flex-direction:column; }
+  .risk-mini-card { padding:12px; }
+  .risk-mini-title strong { font-size:15px; }
+  .risk-mini-values { gap:8px; }
+  .risk-mini-values span { font-size:11px; }
+  .risk-mini-values b { font-size:15px; }
+  .risk-mini-footer { flex-wrap:wrap; }
+  .scenario-layout { grid-template-columns:1fr; }
+  .scenario-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-height:180px; }
+  .scenario-list button { font-size:12px; }
+  .dashboard-grid,.lower-grid { grid-template-columns:1fr; }
+}
+@media (max-width:380px) { .stats-grid,.risk-mini-grid { grid-template-columns:1fr; } }
+/* Show all six dashboard measures on every breakpoint; never hide survival/risk. */
+@media (min-width:721px) and (max-width:1100px) {
+  .stats-grid .stat-card:nth-child(4), .stats-grid .stat-card:nth-child(5), .stats-grid .stat-card:nth-child(6) { display:flex; }
+}
+@media (max-width:720px) {
+  .stats-grid { display:grid; overflow:visible; margin-right:0; padding-right:0; }
+  .stats-grid .stat-card, .stats-grid .stat-card:nth-child(4), .stats-grid .stat-card:nth-child(5), .stats-grid .stat-card:nth-child(6) { display:flex; min-width:0; }
+  .text-button,.full-text-button { font-size:14px; min-height:38px; }
+  .section-header h2 { font-size:17px; }
+  .section-header p { font-size:13px; }
+  .ai-alert p,.ai-footer { font-size:13px; }
+  .bottom-nav button { font-size:11px; min-width:60px; min-height:48px; }
+}
+
+/* TEST MODE: unmistakable boundary between live sensors and local preview. */
+.demo-active-banner { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; border:2px solid #d99c28; border-radius:12px; background:#fff4cf; color:#653f00; margin-bottom:20px; padding:13px 17px; }
+.demo-active-banner > div { display:flex; flex-direction:column; gap:5px; flex:1; min-width:220px; }
+.demo-active-banner strong { font-size:15px; font-weight:850; }
+.demo-active-banner span { font-size:13px; line-height:1.45; }
+.demo-active-banner button { background:#fff; color:#674000; border-color:#ba8a23; min-height:44px; }
+.scenario-mode-note { border-radius:8px; padding:10px 13px; margin-bottom:12px; background:#fff4cf; color:#785000; font-size:12px; font-weight:850; }
+.demo-pond-select { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; font-weight:700; }
+.demo-pond-select select { min-height:44px; min-width:190px; }
+.demo-metric-form { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:15px 0; }
+.demo-metric-form label { display:flex; flex-direction:column; gap:6px; font-size:13px; font-weight:750; }
+.demo-metric-form input { min-height:44px; width:100%; border-radius:8px; border:1px solid var(--border); background:var(--card); color:var(--foreground); padding:8px 10px; font-size:17px; font-weight:750; }
+.demo-modal-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:15px; }
+.demo-modal-actions button { min-height:44px; }
+.demo-error { color:#b42318; font-weight:750; }
+.dark .demo-active-banner { background:#523f1d; border-color:#d99c28; color:#ffeab9; }
+.dark .scenario-mode-note { background:#523f1d; color:#ffeab9; }
+@media(max-width:600px) { .demo-metric-form { grid-template-columns:1fr; } .demo-pond-select { flex-direction:column; align-items:stretch; } .demo-modal-actions button { width:100%; justify-content:center; } .demo-active-banner button { width:100%; justify-content:center; } }

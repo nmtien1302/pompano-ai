@@ -112,7 +112,7 @@ function NotificationBell() {
   const unread = notices.filter((notice) => !notice.read)
   return <Popover label="Thông báo" triggerClassName="icon-button notification-button" width={330} trigger={<><Bell />{unread.length > 0 && <span />}</>}>{(close) => <div className="notice-panel">
     <div className="notice-head"><strong>Thông báo {unread.length > 0 && <em>{unread.length} mới</em>}</strong>{unread.length > 0 && <button type="button" className="text-button" onClick={() => markRead()}>Đánh dấu đã đọc</button>}</div>
-    <div className="notice-list">{notices.length ? notices.slice(0, 6).map((notice) => { const Icon = alertIcon[notice.key.split('-')[1] as keyof typeof alertIcon] ?? Bell; return <button type="button" key={notice.id} className={`notice-item ${notice.level} ${notice.read ? '' : 'unread'}`} onClick={() => { markRead([notice.id]); close(); navigate(`pond:${notice.pondId}`) }}><span className="alert-symbol"><Icon /></span><span><strong>{ponds.find((pond) => pond.id === notice.pondId)?.name ?? `Ao ${notice.pondId}`} · {notice.title}</strong><small>{timeAgo(notice.ts, now || Date.now())}</small></span></button> }) : <p className="notice-empty">Chưa có thông báo nào.</p>}</div>
+    <div className="notice-list">{notices.length ? notices.slice(0, 6).map((notice) => { const Icon = alertIcon[notice.key.split('-')[1] as keyof typeof alertIcon] ?? Bell; return <button type="button" key={notice.id} className={`notice-item ${notice.level} ${notice.read ? '' : 'unread'}`} onClick={() => { markRead([notice.id]); close(); navigate(`pond:${notice.pondId}`) }}><span className="alert-symbol"><Icon /></span><span><strong>{ponds.find((pond) => pond.id === notice.pondId)?.name ?? `Ao ${notice.pondId}`} · {notice.simulated ? '[MÔ PHỎNG] ' : ''}{notice.title}</strong><small>{timeAgo(notice.ts, now || Date.now())}</small></span></button> }) : <p className="notice-empty">Chưa có thông báo nào.</p>}</div>
     <button type="button" className="full-text-button" onClick={() => { close(); navigate('Thông báo') }}>Xem tất cả thông báo</button>
   </div>}</Popover>
 }
@@ -165,23 +165,25 @@ export function Header({ onOpenMobile }: { onOpenMobile: () => void }) {
 }
 
 function LiveIndicator() {
-  const { connected, latest, now } = useTelemetry()
+  const { connected, latest, now, demo } = useTelemetry()
   const { farmPonds } = useFarm()
   const online = farmPonds.filter((pond) => latest[pond.id] && now - latest[pond.id].ts <= OFFLINE_AFTER_MS).length
-  const label = !connected ? 'Mất kết nối máy chủ' : online ? `Dữ liệu trực tiếp · ${online}/${farmPonds.length} thiết bị` : 'Đang chờ thiết bị'
-  const color = !connected ? '#c75d4d' : online ? undefined : '#c07c1b'
+  const simIds = farmPonds.filter(p => latest[p.id] && (latest[p.id].simulated || latest[p.id].deviceId.startsWith('SIM-'))).map(p => p.id)
+  const label = demo ? `XEM TRƯỚC GIAO DIỆN · Ao ${demo.pondId}` : simIds.length ? `ĐANG KIỂM THỬ · SIM: ${simIds.join(', ')}` : !connected ? 'Mất kết nối máy chủ' : online ? `Dữ liệu trực tiếp · ${online}/${farmPonds.length} thiết bị` : 'Đang chờ thiết bị'
+  const color = demo || simIds.length ? '#ad7c1b' : !connected ? '#c75d4d' : online ? undefined : '#c07c1b'
   return <span className="live" style={color ? { color } : undefined}><span style={color ? { background: color } : undefined} /> {label}</span>
 }
 
 export function PageHeader() {
   const { active, notify, openForm, range, setRange } = useAppUI()
   const { profile, farm } = useFarm()
-  const { reload, now } = useTelemetry()
+  const { reload, now, demo } = useTelemetry()
   const title = usePageTitle(active)
   const [refreshing, setRefreshing] = useState(false)
   const showRange = active === 'Tổng quan' || active.startsWith('pond:')
   const dateLabel = now ? new Date(now).toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase() : ''
   const refresh = async () => {
+    if (demo) { notify('Đang kiểm thử: nhấn Trở về dữ liệu ESP32 để xem dữ liệu mới nhất'); return }
     setRefreshing(true)
     try { await reload(); notify('Dữ liệu đã được cập nhật') } catch { notify('Không thể tải dữ liệu, vui lòng thử lại') } finally { setRefreshing(false) }
   }

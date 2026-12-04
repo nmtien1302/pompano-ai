@@ -13,7 +13,7 @@ export type HealthCondition = 'good' | 'watch' | 'sick'
 export type HealthLog = { id: string; pondId: string; dead: number; weight: number; condition: HealthCondition; ts: number; note: string }
 export type ActivityKind = 'pond' | 'feed' | 'health' | 'alert' | 'system'
 export type ActivityEntry = { id: string; kind: ActivityKind; text: string; ts: number; pondId?: string }
-export type Notice = { id: string; key: string; title: string; detail: string; level: IssueLevel; pondId: string; ts: number; read: boolean }
+export type Notice = { id: string; key: string; title: string; detail: string; level: IssueLevel; pondId: string; ts: number; read: boolean; simulated?: boolean }
 export type Settings = { dark: boolean; limits: Limits; feedPrice: number; notifyWarnings: boolean }
 export type Profile = { name: string; role: string }
 
@@ -40,8 +40,9 @@ const DAY = 86_400_000
 const MAX_ACTIVITY = 300
 const MAX_NOTICES = 100
 
+let uidCounter = 0
 export function uid() {
-  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${(++uidCounter).toString(36)}`
 }
 
 export function initials(name: string) {
@@ -74,12 +75,12 @@ function seed(now: number): FarmState {
         const ts = today - day * DAY + hour * 3_600_000
         if (ts > now) continue
         // ~1.5% of body weight per day in two feedings, giving an FCR around 1.7 with the growth below.
-        const kg = Math.round((pond.fish * 0.0028 + (Math.random() - 0.5) * 3) * 10) / 10
+        const kg = Math.round((pond.fish * 0.0028) * 10) / 10
         feedLogs.push({ id: uid(), pondId: pond.id, kg, type: FEED_TYPES[hour === 7 ? 0 : 1], ts, note: '' })
       }
       if (day % 3 === 0) {
         const ts = today - day * DAY + 9 * 3_600_000
-        if (ts <= now) healthLogs.push({ id: uid(), pondId: pond.id, dead: 5 + Math.floor(Math.random() * 20), weight: Math.round(360 - day * 3.2 + Math.random() * 3), condition: pond.id === 'A02' && day === 0 ? 'watch' : 'good', ts, note: pond.id === 'A02' && day === 0 ? 'Cá bơi lờ đờ vào buổi trưa' : '' })
+        if (ts <= now) healthLogs.push({ id: uid(), pondId: pond.id, dead: 0, weight: Math.round(360 - day * 3.2), condition: 'good', ts, note: 'Dữ liệu khởi tạo minh họa; không phải sự cố tự phát sinh' })
       }
     }
   }
@@ -124,6 +125,7 @@ type Actions = {
   acknowledge: (keys: string[]) => void
   unacknowledge: (key: string) => void
   syncIssues: (keys: string[], fresh: Omit<Notice, 'id' | 'read'>[]) => void
+  clearSimulatedNotices: () => void
   markRead: (ids?: string[]) => void
   clearActivity: () => void
   updateSettings: (settings: Partial<Settings>) => void
@@ -207,7 +209,7 @@ export function FarmProvider({ children }: { children: React.ReactNode }) {
       const fresh = keys.filter((key) => !s.acks[key])
       if (!fresh.length) return s
       const now = Date.now()
-      return withActivity({ ...s, acks: { ...s.acks, ...Object.fromEntries(fresh.map((key) => [key, now])) } }, { kind: 'alert', text: fresh.length === 1 ? `Xác nhận đã xử lý cảnh báo ${fresh[0]}` : `Xác nhận đã xử lý ${fresh.length} cảnh báo` })
+      return withActivity({ ...s, acks: { ...s.acks, ...Object.fromEntries(fresh.map((key) => [key, now])) } }, { kind: 'alert', text: fresh.length === 1 ? `Đã xem cảnh báo ${fresh[0]} (chưa xác nhận khắc phục)` : `Đã xem ${fresh.length} cảnh báo (vẫn theo dõi sự cố)` })
     }),
     unacknowledge: (key) => update((s) => {
       const acks = { ...s.acks }
@@ -221,6 +223,7 @@ export function FarmProvider({ children }: { children: React.ReactNode }) {
       for (const notice of notices) next = withActivity(next, { kind: 'alert', text: `${pondName(s, notice.pondId)} · ${notice.title}: ${notice.detail}`, pondId: notice.pondId })
       return next
     }),
+    clearSimulatedNotices: () => update((s) => ({ ...s, notices: s.notices.filter(n => !n.simulated), issueKeys: s.issueKeys.filter(k => !k.endsWith('-SIM')), acks: Object.fromEntries(Object.entries(s.acks).filter(([key]) => !key.endsWith('-SIM'))) })),
     markRead: (ids) => update((s) => ({ ...s, notices: s.notices.map((notice) => (!ids || ids.includes(notice.id) ? { ...notice, read: true } : notice)) })),
     clearActivity: () => update((s) => withActivity({ ...s, activity: [] }, { kind: 'system', text: 'Xóa lịch sử hoạt động' })),
     updateSettings: (settings) => update((s) => {

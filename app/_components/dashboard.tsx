@@ -9,6 +9,8 @@ import { useTelemetry } from '@/lib/use-telemetry'
 import { buildEnvironmentReport, openEnvironmentReport } from '@/lib/vietgap-export'
 import { AlertItem, ChartLegend, PondCard, QualitySummary, WaterChart, readingsCsv, useFarmIssues, useRangeHistory } from './shared'
 import { Menu, RANGES, StatCard, downloadCsv, formatNumber, useAppUI } from './ui'
+import { RiskBanner } from './risk-banner'
+import { getEnvironmentRisk } from '@/lib/pond-risk'
 
 export const adviceFor: Record<Issue['metric'], string> = {
   ph: 'Kiểm tra hệ thống cấp nước và theo dõi pH trong 30 phút tiếp theo.',
@@ -35,13 +37,14 @@ export function useSurvivalRate(pondIds?: string[]) {
 
 function WaterQuality() {
   const { farm, farmPonds, feedLogs, healthLogs, notices, settings } = useFarm()
-  const { history } = useTelemetry()
+  const { history, demo } = useTelemetry()
   const { range, navigate, notify } = useAppUI()
   const [selected, setSelected] = useState(farmPonds[0]?.id ?? '')
   const pondId = farmPonds.some((pond) => pond.id === selected) ? selected : farmPonds[0]?.id ?? ''
   const readings = useRangeHistory(pondId, RANGES[range].ms)
 
   const exportReport = () => {
+    if (demo) return notify('Thoát chế độ kiểm thử trước khi xuất nhật ký môi trường thật')
     const pond = farmPonds.find((item) => item.id === pondId)
     if (!pond) return notify('Chưa có ao để lập báo cáo')
     const report = buildEnvironmentReport({ farmName: farm.name, pond, readings: history[pond.id] ?? [], limits: settings.limits, feedLogs, healthLogs, notices })
@@ -53,7 +56,7 @@ function WaterQuality() {
     <div className="section-header"><div><h2>Chất lượng nước</h2><p>Theo dõi các chỉ số môi trường theo thời gian thực · {RANGES[range].label}</p></div><div className="chart-controls"><div className="segmented">{farmPonds.map((pond) => <button className={pondId === pond.id ? 'selected' : ''} key={pond.id} onClick={() => setSelected(pond.id)}>{pond.id}</button>)}</div><Menu label="Tùy chọn biểu đồ" trigger={<MoreHorizontal />} width={240} items={[
       { label: 'Nhật ký môi trường (VietGAP)', icon: FileText, onSelect: exportReport },
       { label: 'Xem chi tiết ao', icon: Eye, onSelect: () => navigate(`pond:${pondId}`) },
-      { label: 'Xuất dữ liệu CSV', icon: Download, onSelect: () => { if (!readings.length) return notify('Chưa có dữ liệu để xuất'); downloadCsv(`chat-luong-nuoc-${pondId}.csv`, readingsCsv(pondId, readings)); notify(`Đã xuất ${readings.length} bản ghi của ao ${pondId}`) } },
+      { label: 'Xuất dữ liệu CSV', icon: Download, onSelect: () => { if (demo) return notify('Thoát kiểm thử để xuất dữ liệu thật'); if (!readings.length) return notify('Chưa có dữ liệu để xuất'); downloadCsv(`chat-luong-nuoc-${pondId}.csv`, readingsCsv(pondId, readings)); notify(`Đã xuất ${readings.length} bản ghi của ao ${pondId}`) } },
     ]} /></div></div>
     <div className="report-row"><button className="outline-button report-button" onClick={exportReport}><FileText /> Nhật ký môi trường VietGAP · Ao {pondId}</button></div>
     <ChartLegend />
@@ -69,19 +72,20 @@ const RISK_STYLE = {
 }
 
 function AICard() {
-  const { open } = useFarmIssues()
-  const { latest, history, now } = useTelemetry()
+  const { all, open } = useFarmIssues()
+  const { latest, history, now, demo, acknowledgeDemo } = useTelemetry()
   const { farmPonds, settings, acknowledge } = useFarm()
   const { navigate, notify } = useAppUI()
   // Recompute forecasts at most every 10s, keyed on the newest reading, to avoid churn on every tick.
+  const simulatedIds = farmPonds.filter(pond => latest[pond.id]?.simulated || latest[pond.id]?.deviceId.startsWith('SIM-')).map(pond => pond.id)
   const bucket = Math.floor(now / 10_000)
   const loadedPonds = Object.keys(history).length
   const forecast = useMemo(
-    () => riskiestForecast(farmPonds.map((pond) => forecastPond(pond.id, history[pond.id] ?? [], settings.limits))),
+    () => demo ? null : riskiestForecast(farmPonds.map((pond) => forecastPond(pond.id, latest[pond.id] && now - latest[pond.id].ts <= OFFLINE_AFTER_MS ? history[pond.id] ?? [] : [], settings.limits))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bucket, loadedPonds, farmPonds, settings.limits],
+    [bucket, loadedPonds, farmPonds, settings.limits, latest, demo],
   )
-  const top = open[0]
+  const top = all[0]
   const online = farmPonds.filter((pond) => latest[pond.id])
   const lastUpdate = Math.max(0, ...online.map((pond) => latest[pond.id].ts))
   const metricCount = online.length * 3
@@ -90,12 +94,12 @@ function AICard() {
   const fmt = (value: number, digits: number) => (Number.isFinite(value) ? value.toFixed(digits) : '—')
 
   return <section className="card ai-card">
-    <div className="section-header"><div><div className="card-icon-title"><span className="ai-icon"><Sparkles /></span><div><h2>AI phân tích & dự báo</h2><p>Cảnh báo hiện tại và xu hướng 4 giờ tới</p></div></div></div><span className="demo-badge">Ước tính xu hướng</span></div>
+    <div className="section-header"><div><div className="card-icon-title"><span className="ai-icon"><Sparkles /></span><div><h2>Phân tích & xu hướng môi trường</h2><p>Cảnh báo hiện tại và ước tính xu hướng 4 giờ tới</p></div></div></div><span className="demo-badge">{simulatedIds.length ? `Dự báo từ thiết bị mô phỏng (${simulatedIds.join(', ')})` : 'Ngoại suy dữ liệu · không phải dự báo tỷ lệ sống'}</span></div>
     {top && <div className="ai-alert" style={tone ? { borderLeftColor: tone } : undefined}>
       <div className="ai-alert-top"><span className="risk-label" style={tone ? { color: tone } : undefined}><span style={tone ? { background: tone } : undefined} /> {top.level === 'danger' ? 'NGUY HIỂM' : top.level === 'warning' ? 'CẢNH BÁO' : 'THÔNG TIN'}</span><span className="ai-time">{timeAgo(top.ts, now)}</span></div>
       <h3>{top.metric === 'offline' ? `Thiết bị tại Ao ${top.pondId} đang mất kết nối.` : `Ao ${top.pondId}: ${top.title.toLowerCase()} (${top.value}).`}</h3>
       <p>{adviceFor[top.metric]} Tham chiếu: {referenceFor(top.metric, settings.limits)}.</p>
-      <div className="ai-actions"><button className="text-button" onClick={() => navigate(`pond:${top.pondId}`)}>Xem chi tiết ao <ChevronRight /></button><button className="text-button" onClick={() => { acknowledge([issueKey(top)]); notify('Đã xác nhận cảnh báo') }}><Check /> Đã xử lý</button></div>
+      <div className="ai-actions"><button className="text-button" onClick={() => navigate(`pond:${top.pondId}`)}>Xem chi tiết ao <ChevronRight /></button>{open.some((issue) => issueKey(issue) === issueKey(top)) ? <button className="text-button" onClick={() => { if (demo) acknowledgeDemo([issueKey(top)]); else acknowledge([issueKey(top)]); notify(demo ? 'Đã xác nhận trong chế độ mô phỏng' : 'Đã xác nhận đã xem; sự cố vẫn được theo dõi') }}><Check /> Xác nhận đã xem</button> : <span className="ack-tag">Đã xem · Sự cố còn tồn tại</span>}</div>
     </div>}
     {forecast ? <div className="forecast-box" style={{ borderLeftColor: forecast.ready ? risk.color : undefined }}>
       <div className="ai-alert-top"><span className="risk-label" style={{ color: forecast.ready ? risk.color : undefined }}><span style={{ background: forecast.ready ? risk.color : undefined }} /> DỰ BÁO 4 GIỜ · {forecast.ready ? risk.label : 'ĐANG HỌC'}</span><span className="ai-time">Ao {forecast.pondId}{farmPonds.length > 1 ? ` · rủi ro nhất / ${farmPonds.length} ao` : ''}</span></div>
@@ -107,38 +111,43 @@ function AICard() {
         <div className="aeration-box"><strong>Quạt nước:</strong> {forecast.aeration}{forecast.steps.length > 0 && <ul>{forecast.steps.map((step) => <li key={step}>{step}</li>)}</ul>}</div>
       </>}
       {!top && <button className="text-button" onClick={() => navigate('AI phân tích')}>Xem phân tích chi tiết <ChevronRight /></button>}
-    </div> : <div className="forecast-box"><h3>Chưa có ao để dự báo</h3></div>}
+    </div> : <div className="forecast-box"><h3>{demo ? 'Chế độ xem trước giao diện không tạo dự báo AI' : 'Chưa có ao để ước tính xu hướng'}</h3><p>{demo ? 'Để thử dự báo AI, hãy dùng thiết bị ảo qua API telemetry thay vì fallback trình duyệt.' : ''}</p></div>}
     <div className="ai-footer"><span><Check /> Đã phân tích {metricCount} chỉ số</span><span>{lastUpdate ? `Cập nhật ${timeAgo(lastUpdate, now)}` : 'Chưa có dữ liệu'}</span></div>
   </section>
 }
 
 export function Dashboard() {
   const { farmPonds, acknowledge } = useFarm()
-  const { latest, now } = useTelemetry()
-  const { open } = useFarmIssues()
+  const { latest, now, demo, acknowledgeDemo } = useTelemetry()
+  const { open, all } = useFarmIssues()
+  const { history } = useTelemetry()
+  const { settings } = useFarm()
   const { navigate, notify } = useAppUI()
   const survival = useSurvivalRate()
-  const dangerCount = open.filter((issue) => issue.level === 'danger').length
+  const dangerCount = all.filter((issue) => issue.level === 'danger').length
+  const activeRiskCount = farmPonds.filter((pond) => getEnvironmentRisk(pond.id, latest[pond.id], history[pond.id] ?? [], now, settings.limits).level === 'high').length
   const online = farmPonds.filter((pond) => latest[pond.id] && now - latest[pond.id].ts <= OFFLINE_AFTER_MS).length
   const fish = farmPonds.reduce((sum, pond) => sum + pond.fish, 0)
   const area = farmPonds.reduce((sum, pond) => sum + pond.area, 0)
   return <>
+    <RiskBanner />
     <div className="stats-grid">
       <StatCard label="Tổng số ao" value={`${farmPonds.length} ao`} detail={`${formatNumber(area)} m² mặt nước`} />
-      <StatCard label="Ao đang hoạt động" value={`${online} ao`} detail="thiết bị đang gửi dữ liệu" />
+      <StatCard label={demo ? "Ao có số đo (gồm mô phỏng)" : "Ao đang hoạt động"} value={`${online} ao`} detail={demo ? `Ao ${demo.pondId} dùng số liệu thử, không phải kết nối ESP32` : "thiết bị đang gửi dữ liệu"} />
       <StatCard label="Cá đang nuôi" value={`~${formatNumber(fish)}`} detail={`trong ${farmPonds.length} ao`} />
-      <StatCard label="Cảnh báo cần xử lý" value={String(open.length)} detail={`${dangerCount} nguy hiểm, ${open.length - dangerCount} theo dõi`} />
-      <StatCard label="Tỷ lệ sống" value={`${survival.toFixed(1)}%`} detail="theo nhật ký sức khỏe" />
+      <StatCard label="Chưa xác nhận" value={String(open.length)} detail={`${all.length} sự cố đang tồn tại, ${dangerCount} nguy hiểm`} />
+      <StatCard label="Tỷ lệ sống thực tế" value={`${survival.toFixed(1)}%`} detail="Từ nhật ký cá chết, không phải dự báo" />
+      <StatCard label="Ao nguy cơ cao" value={`${activeRiskCount} ao`} detail="Theo chỉ số môi trường hiện tại" />
     </div>
     <div className="dashboard-grid"><WaterQuality /><AICard /></div>
     <div className="lower-grid">
       <section className="card ponds-section"><div className="section-header"><div><h2>Ao nuôi</h2><p>Trạng thái các ao trong trang trại</p></div><button className="text-button" onClick={() => navigate('Ao nuôi')}>Xem tất cả <ChevronRight /></button></div><div className="pond-list">{farmPonds.slice(0, 3).map((pond) => <PondCard key={pond.id} pond={pond} />)}</div></section>
-      <section className="card alerts-section"><div className="section-header"><div><h2>Cảnh báo hiện tại</h2><p>Tính từ dữ liệu cảm biến mới nhất</p></div><Menu label="Tùy chọn cảnh báo" trigger={<MoreHorizontal />} width={210} items={[
-        { label: 'Xác nhận tất cả', icon: CheckCheck, onSelect: () => { if (!open.length) return notify('Không có cảnh báo cần xác nhận'); acknowledge(open.map(issueKey)); notify(`Đã xác nhận ${open.length} cảnh báo`) } },
+      <section className="card alerts-section"><div className="section-header"><div><h2>Cảnh báo môi trường hiện tại</h2><p>Đã xác nhận vẫn hiển thị khi sự cố chưa khắc phục</p></div><Menu label="Tùy chọn cảnh báo" trigger={<MoreHorizontal />} width={210} items={[
+        { label: 'Xác nhận tất cả', icon: CheckCheck, onSelect: () => { if (!open.length) return notify('Không có cảnh báo cần xác nhận'); if (demo) acknowledgeDemo(open.map(issueKey)); else acknowledge(open.map(issueKey)); notify(`Đã xác nhận ${open.length} cảnh báo${demo ? ' mô phỏng' : ''}`) } },
         { label: 'Xem tất cả cảnh báo', icon: List, onSelect: () => navigate('Cảnh báo') },
       ]} /></div>
-        <div className="alert-list">{open.length ? open.slice(0, 3).map((issue) => <AlertItem key={issueKey(issue)} issue={issue} />) : <div className="alert-item info"><div className="alert-symbol"><Check /></div><div><strong>Không có cảnh báo</strong><p>Tất cả chỉ số đang trong ngưỡng an toàn</p></div></div>}</div>
-        <button className="full-text-button" onClick={() => navigate('Cảnh báo')}>Xem tất cả cảnh báo{open.length > 3 ? ` (${open.length})` : ''}</button></section>
+        <div className="alert-list">{all.length ? all.slice(0, 3).map((issue) => <AlertItem key={issueKey(issue)} issue={issue} acknowledged={!open.some((item) => issueKey(item) === issueKey(issue))} />) : <div className="alert-item info"><div className="alert-symbol"><Check /></div><div><strong>Không có cảnh báo</strong><p>Không có sự cố cần xác nhận. Hãy kiểm tra trạng thái kết nối và dự báo riêng.</p></div></div>}</div>
+        <button className="full-text-button" onClick={() => navigate('Cảnh báo')}>Xem tất cả cảnh báo{all.length > 3 ? ` (${all.length})` : ''}</button></section>
     </div>
   </>
 }

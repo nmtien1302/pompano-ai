@@ -48,7 +48,7 @@ export function PondsPage() {
 export function PondDetail({ pondId }: { pondId: string }) {
   const { ponds, feedLogs, healthLogs, settings } = useFarm()
   const { navigate, openForm, range, notify } = useAppUI()
-  const { now } = useTelemetry()
+  const { now, demo } = useTelemetry()
   const pond = ponds.find((item) => item.id === pondId)
   const { reading, issues, status, online } = usePondState(pondId)
   const readings = useRangeHistory(pondId, RANGES[range].ms)
@@ -68,7 +68,7 @@ export function PondDetail({ pondId }: { pondId: string }) {
         <button className="outline-button" onClick={() => openForm({ kind: 'health', pondId })}><HeartPulse /> <span className="desktop-only">Sức khỏe</span></button>
         <button className="outline-button" onClick={() => openForm({ kind: 'pond', pond })}><Pencil /> <span className="desktop-only">Chỉnh sửa</span></button>
         <Menu label="Tùy chọn khác" triggerClassName="outline-button icon-only" trigger={<MoreHorizontal />} width={210} items={[
-          { label: 'Xuất dữ liệu cảm biến', icon: Download, onSelect: () => { if (!readings.length) return notify('Chưa có dữ liệu để xuất'); downloadCsv(`chat-luong-nuoc-${pondId}.csv`, readingsCsv(pondId, readings)); notify(`Đã xuất ${readings.length} bản ghi`) } },
+          { label: 'Xuất dữ liệu cảm biến', icon: Download, onSelect: () => { if (demo) return notify('Thoát kiểm thử để xuất dữ liệu thật'); if (!readings.length) return notify('Chưa có dữ liệu để xuất'); downloadCsv(`chat-luong-nuoc-${pondId}.csv`, readingsCsv(pondId, readings)); notify(`Đã xuất ${readings.length} bản ghi`) } },
           ...actions(pond).slice(-2),
         ]} />
       </div>
@@ -77,7 +77,7 @@ export function PondDetail({ pondId }: { pondId: string }) {
       <StatCard label="Số cá hiện có" value={formatNumber(pond.fish)} detail={`Mật độ ${(pond.fish / pond.area).toFixed(1)} con/m² · ${formatNumber(pond.area)} m²`} />
       <StatCard label="Ngày nuôi" value={`${days} ngày`} detail={`Thả giống ${new Date(pond.stockedAt).toLocaleDateString('vi-VN')}`} />
       <StatCard label="Thức ăn hôm nay" value={`${formatNumber(todayFeedKg(pondId, feedLogs), 1)} kg`} detail={`${formatNumber(week, 1)} kg trong 7 ngày`} />
-      <StatCard label="Tỷ lệ sống" value={`${survival.toFixed(1)}%`} detail={health[0] ? `TB ${health[0].weight} g/con · ${CONDITION_LABEL[health[0].condition].toLowerCase()}` : 'Chưa có kiểm tra sức khỏe'} />
+      <StatCard label="Tỷ lệ sống thực tế" value={`${survival.toFixed(1)}%`} detail="Theo nhật ký cá chết · không phản ánh mức an toàn của nước" />
     </div>
     <div className="dashboard-grid">
       <section className="card water-card"><div className="section-header"><div><h2>Chất lượng nước</h2><p>{RANGES[range].label} · đổi khoảng thời gian ở góc trên</p></div></div><ChartLegend /><div className="chart-wrap"><WaterChart readings={readings} /></div><QualitySummary readings={readings} /></section>

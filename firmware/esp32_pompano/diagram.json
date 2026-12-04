@@ -3,83 +3,48 @@
   "author": "Pompano AI",
   "editor": "wokwi",
   "parts": [
-    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 120, "left": 150, "attrs": {} },
-    {
-      "type": "wokwi-pushbutton",
-      "id": "btn_normal",
-      "top": -40,
-      "left": 360,
-      "attrs": { "color": "green", "label": "NORMAL" }
-    },
-    {
-      "type": "wokwi-pushbutton",
-      "id": "btn_spike",
-      "top": 30,
-      "left": 360,
-      "attrs": { "color": "red", "label": "SPIKE" }
-    },
-    {
-      "type": "wokwi-pushbutton",
-      "id": "btn_drift",
-      "top": 100,
-      "left": 360,
-      "attrs": { "color": "yellow", "label": "DRIFT" }
-    },
-    {
-      "type": "wokwi-pushbutton",
-      "id": "btn_stuck",
-      "top": 170,
-      "left": 360,
-      "attrs": { "color": "blue", "label": "STUCK" }
-    },
-    {
-      "type": "wokwi-led",
-      "id": "led_green",
-      "top": -20,
-      "left": 100,
-      "attrs": { "color": "green" }
-    },
-    {
-      "type": "wokwi-led",
-      "id": "led_yellow",
-      "top": 40,
-      "left": 100,
-      "attrs": { "color": "yellow" }
-    },
-    {
-      "type": "wokwi-led",
-      "id": "led_red",
-      "top": 100,
-      "left": 100,
-      "attrs": { "color": "red" }
-    },
-    {
-      "type": "wokwi-potentiometer",
-      "id": "pot_ph",
-      "top": 200,
-      "left": -20,
-      "attrs": { "label": "pH Sensor" }
-    }
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "board-ds18b20", "id": "temp1", "top": -116, "left": -120, "attrs": { "temperature": "28.2" } },
+    { "type": "wokwi-resistor", "id": "r_pullup", "top": -60, "left": -40, "rotate": 90, "attrs": { "value": "4700" } },
+    { "type": "wokwi-potentiometer", "id": "pot_ph", "top": 170, "left": -190, "attrs": { "label": "pH (6-10)" } },
+    { "type": "wokwi-microsd-card", "id": "sd1", "top": 40, "left": 250, "rotate": 90, "attrs": {} },
+    { "type": "wokwi-led", "id": "led_green", "top": -90, "left": 170, "attrs": { "color": "green", "label": "Binh thuong" } },
+    { "type": "wokwi-led", "id": "led_yellow", "top": -90, "left": 210, "attrs": { "color": "yellow", "label": "Canh bao / dang hoc" } },
+    { "type": "wokwi-led", "id": "led_red", "top": -90, "left": 250, "attrs": { "color": "red", "label": "Nguy hiem / loi" } },
+    { "type": "wokwi-resistor", "id": "r_g", "top": -30, "left": 160, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r_y", "top": -30, "left": 200, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r_r", "top": -30, "left": 240, "rotate": 90, "attrs": { "value": "220" } }
   ],
   "connections": [
     [ "esp:TX", "$serialMonitor:RX", "", [] ],
     [ "esp:RX", "$serialMonitor:TX", "", [] ],
-    [ "btn_normal:2.1", "esp:GND", "black", [ "v0" ] ],
-    [ "btn_normal:1.1", "esp:12", "green", [ "v0" ] ],
-    [ "btn_spike:2.1", "esp:GND", "black", [ "v0" ] ],
-    [ "btn_spike:1.1", "esp:14", "red", [ "v0" ] ],
-    [ "btn_drift:2.1", "esp:GND", "black", [ "v0" ] ],
-    [ "btn_drift:1.1", "esp:27", "yellow", [ "v0" ] ],
-    [ "btn_stuck:2.1", "esp:GND", "black", [ "v0" ] ],
-    [ "btn_stuck:1.1", "esp:26", "blue", [ "v0" ] ],
-    [ "led_green:C", "esp:GND", "black", [ "v0" ] ],
-    [ "led_green:A", "esp:18", "green", [ "v0" ] ],
-    [ "led_yellow:C", "esp:GND", "black", [ "v0" ] ],
-    [ "led_yellow:A", "esp:19", "yellow", [ "v0" ] ],
-    [ "led_red:C", "esp:GND", "black", [ "v0" ] ],
-    [ "led_red:A", "esp:21", "red", [ "v0" ] ],
-    [ "pot_ph:GND", "esp:GND", "black", [ "v0" ] ],
-    [ "pot_ph:VCC", "esp:3V3", "red", [ "v0" ] ],
-    [ "pot_ph:SIG", "esp:34", "blue", [ "v0" ] ]
-  ]
+
+    [ "temp1:GND", "esp:GND.1", "black", [] ],
+    [ "temp1:VCC", "esp:3V3", "red", [] ],
+    [ "temp1:DQ", "esp:4", "gold", [] ],
+    [ "r_pullup:1", "esp:3V3", "red", [] ],
+    [ "r_pullup:2", "esp:4", "gold", [] ],
+
+    [ "pot_ph:GND", "esp:GND.1", "black", [] ],
+    [ "pot_ph:VCC", "esp:3V3", "red", [] ],
+    [ "pot_ph:SIG", "esp:34", "blue", [] ],
+
+    [ "sd1:VCC", "esp:3V3", "red", [] ],
+    [ "sd1:GND", "esp:GND.2", "black", [] ],
+    [ "sd1:CS", "esp:5", "violet", [] ],
+    [ "sd1:SCK", "esp:18", "orange", [] ],
+    [ "sd1:DO", "esp:19", "green", [] ],
+    [ "sd1:DI", "esp:23", "blue", [] ],
+
+    [ "led_green:A", "r_g:1", "green", [] ],
+    [ "r_g:2", "esp:25", "green", [] ],
+    [ "led_yellow:A", "r_y:1", "gold", [] ],
+    [ "r_y:2", "esp:26", "gold", [] ],
+    [ "led_red:A", "r_r:1", "red", [] ],
+    [ "r_r:2", "esp:27", "red", [] ],
+    [ "led_green:C", "esp:GND.3", "black", [] ],
+    [ "led_yellow:C", "esp:GND.3", "black", [] ],
+    [ "led_red:C", "esp:GND.3", "black", [] ]
+  ],
+  "dependencies": {}
 }

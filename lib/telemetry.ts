@@ -7,6 +7,7 @@ export type Reading = {
   temp: number
   oxygen: number
   ts: number
+  simulated?: boolean
 }
 
 export type Snapshot = {
@@ -24,13 +25,14 @@ export type Issue = {
   detail: string
   value: string
   ts: number
+  simulated?: boolean
 }
 
 export type PondStatus = { label: string; tone: 'green' | 'amber' | 'red' | 'blue' }
 
 // ~1 hour per pond at one reading every 2 seconds.
 export const MAX_HISTORY = 1800
-export const OFFLINE_AFTER_MS = 10_000
+export const OFFLINE_AFTER_MS = 15_000
 
 export type Limits = {
   ph: { min: number; max: number; dangerMin: number; dangerMax: number }
@@ -44,8 +46,8 @@ export const LIMITS: Limits = {
   oxygen: { min: 5, dangerMin: 4 },
 }
 
-export function issueKey(issue: Pick<Issue, 'pondId' | 'metric'>) {
-  return `${issue.pondId}-${issue.metric}`
+export function issueKey(issue: Pick<Issue, 'pondId' | 'metric' | 'simulated'>) {
+  return `${issue.pondId}-${issue.metric}-${issue.simulated ? 'SIM' : 'REAL'}`
 }
 
 export function parseReading(input: unknown): Reading | null {
@@ -53,33 +55,38 @@ export function parseReading(input: unknown): Reading | null {
   const body = input as Record<string, unknown>
   const pondId = typeof body.pondId === 'string' ? body.pondId.trim().toUpperCase() : ''
   const deviceId = typeof body.deviceId === 'string' ? body.deviceId.trim().slice(0, 64) : ''
-  const ph = Number(body.ph)
-  const temp = Number(body.temp)
-  const oxygen = Number(body.oxygen)
+  // Strict schema: numeric strings, null and missing values are rejected.
+  if (typeof body.ph !== 'number' || typeof body.temp !== 'number' || typeof body.oxygen !== 'number') return null
+  const ph = body.ph
+  const temp = body.temp
+  const oxygen = body.oxygen
   if (!/^[A-Z]\d{2}$/.test(pondId) || !deviceId) return null
   if (!Number.isFinite(ph) || ph < 0 || ph > 14) return null
   if (!Number.isFinite(temp) || temp < -5 || temp > 60) return null
   if (!Number.isFinite(oxygen) || oxygen < 0 || oxygen > 20) return null
   // Boards without an RTC send no timestamp; the server clock is authoritative.
-  return { deviceId, pondId, ph, temp, oxygen, ts: Date.now() }
+  // Never trust client timestamps on telemetry ingestion; backfill is a dedicated dev-only route.
+  const simulated = deviceId.startsWith('SIM-') || body.simulated === true
+  return { deviceId, pondId, ph, temp, oxygen, ts: Date.now(), simulated }
 }
 
 export function pondIssues(pondId: string, reading: Reading | undefined, now: number, limits: Limits = LIMITS): Issue[] {
   if (!reading) return []
+  const simulated = reading.simulated === true || reading.deviceId.startsWith('SIM-')
   const silentFor = now - reading.ts
-  if (silentFor > OFFLINE_AFTER_MS) {
-    return [{ pondId, metric: 'offline', level: 'info', title: 'Mất tín hiệu cảm biến', detail: `${reading.deviceId} không gửi dữ liệu trong ${Math.round(silentFor / 1000)} giây`, value: '—', ts: reading.ts }]
+  if (silentFor >= OFFLINE_AFTER_MS) {
+    return [{ pondId, metric: 'offline', level: 'info', title: 'Mất tín hiệu cảm biến', detail: `${reading.deviceId} không gửi dữ liệu trong ${Math.round(silentFor / 1000)} giây`, value: '—', ts: reading.ts, simulated }]
   }
   const issues: Issue[] = []
   const { ph, temp, oxygen } = reading
   if (ph < limits.ph.min || ph > limits.ph.max) {
-    issues.push({ pondId, metric: 'ph', level: ph < limits.ph.dangerMin || ph > limits.ph.dangerMax ? 'danger' : 'warning', title: ph > limits.ph.max ? 'pH cao' : 'pH thấp', detail: `Giá trị hiện tại ${ph.toFixed(2)}, ngưỡng an toàn ${limits.ph.min} – ${limits.ph.max}`, value: ph.toFixed(2), ts: reading.ts })
+    issues.push({ pondId, metric: 'ph', level: ph < limits.ph.dangerMin || ph > limits.ph.dangerMax ? 'danger' : 'warning', title: ph > limits.ph.max ? 'pH cao' : 'pH thấp', detail: `Giá trị hiện tại ${ph.toFixed(2)}, ngưỡng an toàn ${limits.ph.min} – ${limits.ph.max}`, value: ph.toFixed(2), ts: reading.ts, simulated })
   }
   if (temp < limits.temp.min || temp > limits.temp.max) {
-    issues.push({ pondId, metric: 'temp', level: temp < limits.temp.dangerMin || temp > limits.temp.dangerMax ? 'danger' : 'warning', title: temp > limits.temp.max ? 'Nhiệt độ cao' : 'Nhiệt độ thấp', detail: `Giá trị hiện tại ${temp.toFixed(1)}°C, ngưỡng an toàn ${limits.temp.min} – ${limits.temp.max}°C`, value: `${temp.toFixed(1)}°C`, ts: reading.ts })
+    issues.push({ pondId, metric: 'temp', level: temp < limits.temp.dangerMin || temp > limits.temp.dangerMax ? 'danger' : 'warning', title: temp > limits.temp.max ? 'Nhiệt độ cao' : 'Nhiệt độ thấp', detail: `Giá trị hiện tại ${temp.toFixed(1)}°C, ngưỡng an toàn ${limits.temp.min} – ${limits.temp.max}°C`, value: `${temp.toFixed(1)}°C`, ts: reading.ts, simulated })
   }
   if (oxygen < limits.oxygen.min) {
-    issues.push({ pondId, metric: 'oxygen', level: oxygen < limits.oxygen.dangerMin ? 'danger' : 'warning', title: 'Oxy hòa tan thấp', detail: `Giá trị hiện tại ${oxygen.toFixed(2)} mg/L, tối thiểu ${limits.oxygen.min} mg/L`, value: `${oxygen.toFixed(2)} mg/L`, ts: reading.ts })
+    issues.push({ pondId, metric: 'oxygen', level: oxygen < limits.oxygen.dangerMin ? 'danger' : 'warning', title: 'Oxy hòa tan thấp', detail: `Giá trị hiện tại ${oxygen.toFixed(2)} mg/L, tối thiểu ${limits.oxygen.min} mg/L`, value: `${oxygen.toFixed(2)} mg/L`, ts: reading.ts, simulated })
   }
   return issues
 }

@@ -1,0 +1,7 @@
+# Wokwi for VS Code: build env "wokwi" truoc (pio run -e wokwi), roi "Wokwi: Start Simulator".
+[wokwi]
+version = 1
+firmware = '.pio/build/wokwi/firmware.bin'
+elf = '.pio/build/wokwi/firmware.elf'
+# Mo cong Serial ao qua TCP de scripts/wokwi-bridge.mjs chuyen du lieu len dashboard.
+rfc2217ServerPort = 4000

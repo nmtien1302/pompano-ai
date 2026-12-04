@@ -1,0 +1,3 @@
+OneWire
+DallasTemperature
+Adafruit ADS1X15

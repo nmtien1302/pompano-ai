@@ -101,6 +101,25 @@ export function forecastPond(pondId: string, readings: Reading[], limits: Limits
   }
 
   const now = last!.ts
+  // Immediate critical conditions take precedence over slow trend warnings.
+  // The 2h/4h values below are conditional trend estimates, never guarantees.
+  if (temp.current < limits.temp.dangerMin || temp.current > limits.temp.dangerMax) {
+    const hot = temp.current > limits.temp.dangerMax
+    return { ...base, risk: 'critical',
+      title: hot ? 'Nhiệt độ hiện tại đang nguy hiểm' : 'Nhiệt độ hiện tại quá thấp',
+      detail: `Nhiệt độ hiện tại ${temp.current.toFixed(1)}°C đã vượt ngưỡng nguy hiểm. Nếu xu hướng giữ nguyên, ước tính ${temp.in2h.toFixed(1)}°C sau 2 giờ và ${temp.in4h.toFixed(1)}°C sau 4 giờ. Không phải xác suất cá chết.`,
+      aeration: hot ? 'Theo dõi và hỗ trợ làm mát, duy trì sục khí' : 'Hạn chế thay nước lạnh đột ngột',
+      steps: [hot ? 'Kiểm tra nguồn nước và che nắng khi cần' : 'Kiểm tra nguồn nhiệt và che chắn ao', 'Theo dõi đồng thời oxy hòa tan'],
+    }
+  }
+  if (ph.current < limits.ph.dangerMin || ph.current > limits.ph.dangerMax) {
+    return { ...base, risk: 'critical',
+      title: 'pH hiện tại đã ở mức nguy hiểm',
+      detail: `pH hiện tại ${ph.current.toFixed(2)}; nếu xu hướng giữ nguyên, ước tính pH ${ph.in2h.toFixed(2)} sau 2 giờ và ${ph.in4h.toFixed(2)} sau 4 giờ.`,
+      aeration: 'Giữ thiết bị sục khí và kiểm tra pH bằng thiết bị đo đã hiệu chuẩn',
+      steps: ['Xác minh giá trị pH trước khi điều chỉnh nước', 'Theo dõi pH liên tục'],
+    }
+  }
   // First time (within 4h) the oxygen forecast drops below `threshold`.
   const crossing = (threshold: number) => {
     for (let h = 0; h <= 4; h += 0.25) {
